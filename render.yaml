@@ -2,7 +2,7 @@ services:
   - type: web
     name: curbvision-ai
     runtime: docker
-    plan: starter
+    plan: free
     envVars:
       - key: VIDEO_SOURCE
         value: data/sample_video.mp4
