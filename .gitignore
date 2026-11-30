@@ -1,0 +1,6 @@
+.env
+__pycache__/
+*.pyc
+*.pt
+data/violations/*.jpg
+data/uploaded_video.mp4

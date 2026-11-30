@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: curbvision-ai
+    runtime: docker
+    plan: starter
+    envVars:
+      - key: VIDEO_SOURCE
+        value: data/sample_video.mp4
+      - key: PORT
+        value: 8000
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false

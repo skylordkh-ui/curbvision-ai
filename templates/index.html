@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CurbVision — Street 51 Monitor</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #f8fafc;
+      color: #0f172a;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .topbar {
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand h1 { font-size: 15px; font-weight: 600; }
+    .sep { color: #cbd5e1; }
+    .loc { font-size: 13px; color: #64748b; }
+    .status-bar { display: flex; align-items: center; gap: 10px; font-size: 12px; flex-wrap: wrap; }
+    .status-pill {
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-weight: 500;
+      background: #f1f5f9;
+      color: #475569;
+    }
+    .status-pill.online { background: #ecfdf5; color: #047857; }
+    .status-pill.offline { background: #fef2f2; color: #b91c1c; }
+    .clock { color: #64748b; font-variant-numeric: tabular-nums; }
+    .btn {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .btn:hover { background: #f1f5f9; }
+    .btn-primary { background: #0f172a; color: #ffffff; border-color: #0f172a; }
+    .btn-primary:hover { background: #1e293b; }
+    .view-toggle { display: inline-flex; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px; padding: 2px; gap: 2px; }
+    .vbtn { border: none; background: transparent; color: #475569; font-size: 11px; font-weight: 500; padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+    .vbtn.active { background: #ffffff; color: #0f172a; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+    .workspace {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px 24px;
+      display: grid;
+      grid-template-columns: 1.75fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    .workspace.view-focus { grid-template-columns: 1fr; }
+    .workspace.view-compact { grid-template-columns: 1fr 1.2fr; }
+    .video-pane, .table-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .pane-head {
+      padding: 10px 14px;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 12px;
+      font-weight: 600;
+      color: #475569;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .legend { display: flex; align-items: center; gap: 10px; font-weight: 400; color: #64748b; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+    .dot.blue { background: #0284c7; }
+    .dot.green { background: #059669; }
+    .dot.amber { background: #d97706; }
+    .dot.red { background: #dc2626; }
+    .video-box { position: relative; background: #0f172a; resize: vertical; overflow: auto; }
+    .video-box img { width: 100%; display: block; aspect-ratio: 16/9; object-fit: contain; }
+    #zone-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: none; cursor: crosshair; }
+    .side-pane { display: flex; flex-direction: column; gap: 16px; }
+    .summary-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .stat {
+      padding: 10px 12px;
+      border-right: 1px solid #e2e8f0;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .stat:nth-child(3n) { border-right: none; }
+    .stat:nth-child(n+4) { border-bottom: none; }
+    .stat-label { font-size: 11px; color: #64748b; }
+    .stat strong { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .c-green { color: #059669; }
+    .c-amber { color: #d97706; }
+    .c-red { color: #dc2626; }
+    .c-blue { color: #0284c7; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid #f1f5f9; }
+    th { font-size: 11px; font-weight: 600; color: #64748b; text-transform: uppercase; background: #f8fafc; }
+    .empty { text-align: center; color: #94a3b8; padding: 20px; }
+    .gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px; }
+    .gallery img { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 4px; border: 1px solid #e2e8f0; }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>CurbVision</h1>
+      <span class="sep">/</span>
+      <span class="loc">Street 51, BKK1 — Phnom Penh</span>
+    </div>
+    <div class="status-bar">
+      <label class="btn">
+        Upload MP4
+        <input type="file" id="video-upload" accept="video/mp4" hidden />
+      </label>
+      <button type="button" id="edit-zones-btn" class="btn">Edit Zones</button>
+      <div class="view-toggle" role="group" aria-label="Layout view">
+        <button type="button" class="vbtn active" data-view="split">Split</button>
+        <button type="button" class="vbtn" data-view="focus">Full Video</button>
+        <button type="button" class="vbtn" data-view="compact">Compact</button>
+      </div>
+      <span id="conn-badge" class="status-pill offline">Connecting</span>
+      <span id="clock" class="clock">--:--:--</span>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="video-pane">
+      <div class="pane-head">
+        <span>Live Feed</span>
+        <span id="zone-toolbar" style="display:none; gap:6px; align-items:center;">
+          <button type="button" class="btn" id="mode-green">Draw Green</button>
+          <button type="button" class="btn" id="mode-red">Draw Red</button>
+          <button type="button" class="btn btn-primary" id="save-zones">Save Zones</button>
+        </span>
+        <span class="legend">
+          <i class="dot blue"></i>Moving
+          <i class="dot green"></i>Legal
+          <i class="dot amber"></i>Grace (&lt;10s)
+          <i class="dot red"></i>Violation (&ge;10s)
+        </span>
+      </div>
+      <div class="video-box">
+        <img id="video-stream" src="/video_feed" alt="Live Street Feed" />
+        <canvas id="zone-canvas" width="1280" height="720"></canvas>
+      </div>
+    </section>
+
+    <aside class="side-pane">
+      <div class="summary-row">
+        <div class="stat"><span class="stat-label">Legal</span><strong id="legal-count" class="c-green">0</strong></div>
+        <div class="stat"><span class="stat-label">Grace</span><strong id="grace-count" class="c-amber">0</strong></div>
+        <div class="stat"><span class="stat-label">Violations</span><strong id="violation-count" class="c-red">0</strong></div>
+        <div class="stat"><span class="stat-label">Moving</span><strong id="moving-count" class="c-blue">0</strong></div>
+        <div class="stat"><span class="stat-label">Cars</span><strong id="car-count">0</strong></div>
+        <div class="stat"><span class="stat-label">Motos</span><strong id="moto-count">0</strong></div>
+      </div>
+
+      <div class="table-card">
+        <div class="pane-head"><span>Active Vehicles</span></div>
+        <table>
+          <thead><tr><th>ID</th><th>Zone</th><th>Status</th><th>Dwell</th></tr></thead>
+          <tbody id="vehicle-tbody"><tr><td colspan="4" class="empty">Waiting for telemetry...</td></tr></tbody>
+        </table>
+      </div>
+
+      <div class="table-card">
+        <div class="pane-head"><span>Violation Evidence</span></div>
+        <div id="evidence-gallery" class="gallery"><span class="empty" style="grid-column:span 3">No snapshots yet</span></div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/static/js/dashboard.js"></script>
+  <script>
+    const wsEl = document.querySelector('.workspace');
+    document.querySelectorAll('.vbtn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.vbtn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        wsEl.classList.remove('view-focus', 'view-compact');
+        if (btn.dataset.view === 'focus') wsEl.classList.add('view-focus');
+        if (btn.dataset.view === 'compact') wsEl.classList.add('view-compact');
+      });
+    });
+
+    // Video Upload
+    document.getElementById('video-upload').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      await fetch('/api/upload-video', { method: 'POST', body: fd });
+    });
+
+    // In-Browser Zone Editor
+    const editBtn = document.getElementById('edit-zones-btn');
+    const toolbar = document.getElementById('zone-toolbar');
+    const canvas = document.getElementById('zone-canvas');
+    const ctx = canvas.getContext('2d');
+    let editing = false, drawMode = 'green', greenPts = [], redPts = [];
+
+    function redraw() {
+      ctx.clearRect(0, 0, 1280, 720);
+      [['green', greenPts, '#10b981'], ['red', redPts, '#ef4444']].forEach(([, pts, col]) => {
+        if (!pts.length) return;
+        ctx.strokeStyle = col; ctx.lineWidth = 3;
+        ctx.beginPath();
+        pts.forEach(([x, y], i) => i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+        if (pts.length >= 3) ctx.closePath();
+        ctx.stroke();
+      });
+    }
+
+    editBtn.addEventListener('click', async () => {
+      editing = !editing;
+      canvas.style.display = editing ? 'block' : 'none';
+      toolbar.style.display = editing ? 'inline-flex' : 'none';
+      if (editing) {
+        const z = await (await fetch('/api/zones')).json();
+        greenPts = z.green_zone || [];
+        redPts = z.red_zone || [];
+        redraw();
+      }
+    });
+
+    document.getElementById('mode-green').onclick = () => { drawMode = 'green'; greenPts = []; redraw(); };
+    document.getElementById('mode-red').onclick = () => { drawMode = 'red'; redPts = []; redraw(); };
+    canvas.addEventListener('click', (e) => {
+      const r = canvas.getBoundingClientRect();
+      const x = Math.round((e.clientX - r.left) * (1280 / r.width));
+      const y = Math.round((e.clientY - r.top) * (720 / r.height));
+      (drawMode === 'green' ? greenPts : redPts).push([x, y]);
+      redraw();
+    });
+    document.getElementById('save-zones').onclick = async () => {
+      await fetch('/api/zones', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ green_zone: greenPts, red_zone: redPts }),
+      });
+      editBtn.click();
+    };
+
+    // Poll evidence gallery every 5s
+    async function refreshGallery() {
+      try {
+        const data = await (await fetch('/api/violations')).json();
+        const el = document.getElementById('evidence-gallery');
+        if (data.items && data.items.length) {
+          el.innerHTML = data.items.map((i) => `<img src="${i.url}" title="${i.filename}" />`).join('');
+        }
+      } catch {}
+    }
+    setInterval(refreshGallery, 5000);
+    refreshGallery();
+  </script>
+</body>
+</html>
