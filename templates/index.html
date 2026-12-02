@@ -143,11 +143,6 @@
       </label>
       <button type="button" id="phone-cam-btn" class="btn">Use Phone Camera</button>
       <button type="button" id="remove-video-btn" class="btn" style="display:none;">Remove Video</button>
-      <div class="view-toggle" role="group" aria-label="Layout view">
-        <button type="button" class="vbtn active" data-view="split">Split</button>
-        <button type="button" class="vbtn" data-view="focus">Full Video</button>
-        <button type="button" class="vbtn" data-view="compact">Compact</button>
-      </div>
       <span id="conn-badge" class="status-pill offline">Connecting</span>
       <span id="clock" class="clock">--:--:--</span>
     </div>
@@ -365,6 +360,7 @@
         if (timer) { clearInterval(timer); timer = null; }
         if (statsTimer) { clearInterval(statsTimer); statsTimer = null; }
         if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+        if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
         latestVehicles = [];
         if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
         video.style.display = 'none';
@@ -414,6 +410,7 @@
           if (vp) vp.style.display = 'block';
           if (rmBtn) rmBtn.style.display = 'inline-block';
           btn.textContent = 'Stop Phone Camera';
+          if (!rafId) rafId = requestAnimationFrame(renderLoop);
           rafId = requestAnimationFrame(renderLoop);
 
           canvas.width = 480;
