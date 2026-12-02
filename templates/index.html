@@ -166,6 +166,8 @@
       </div>
       <div class="video-box">
         <img id="video-stream" src="/video_feed" alt="Live Street Feed" />
+        <video id="phone-video" playsinline autoplay muted style="display:none; width:100%; height:100%; object-fit:cover;"></video>
+        <canvas id="ai-overlay" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none;"></canvas>
         <canvas id="zone-canvas" width="1280" height="720"></canvas>
       </div>
     </section>
@@ -279,22 +281,65 @@
     setInterval(refreshGallery, 5000);
     refreshGallery();
   </script>
-  <video id="phone-video" playsinline autoplay muted style="position:fixed; left:-9999px; width:1px; height:1px; opacity:0; pointer-events:none;"></video>
   <canvas id="phone-canvas" style="display:none;"></canvas>
   <script>
     (function () {
       const btn = document.getElementById('phone-cam-btn');
       const video = document.getElementById('phone-video');
+      const streamImg = document.getElementById('video-stream');
+      const overlay = document.getElementById('ai-overlay');
       const canvas = document.getElementById('phone-canvas');
-      if (!btn || !video || !canvas) return;
+      if (!btn || !video || !canvas || !overlay || !streamImg) return;
+      if (streamImg.parentElement) streamImg.parentElement.style.position = 'relative';
+
       let camStream = null;
-      let camWs = null;
       let timer = null;
+      let statsTimer = null;
+
+      function drawOverlay(vehicles) {
+        const w = overlay.width = overlay.clientWidth || 640;
+        const h = overlay.height = overlay.clientHeight || 360;
+        const ctx = overlay.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+        const sx = w / 1280;
+        const sy = h / 720;
+
+        (vehicles || []).forEach(v => {
+          if (!v.bbox) return;
+          const [x1, y1, x2, y2] = v.bbox;
+          const bx = x1 * sx, by = y1 * sy, bw = (x2 - x1) * sx, bh = (y2 - y1) * sy;
+          let col = '#00ffff';
+          if (v.status && v.status.includes('LEGAL')) col = '#00ff00';
+          else if (v.status && v.status.includes('GRACE')) col = '#ffa500';
+          else if (v.status && v.status.includes('VIOLATION')) col = '#ff0000';
+
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(bx, by, bw, bh);
+
+          const label = `ID #${v.track_id} | ${v.status || 'MOVING'}`;
+          ctx.font = 'bold 12px sans-serif';
+          const tw = ctx.measureText(label).width + 10;
+          ctx.fillStyle = col;
+          ctx.fillRect(bx, Math.max(0, by - 20), tw, 20);
+          ctx.fillStyle = '#000';
+          ctx.fillText(label, bx + 5, Math.max(14, by - 5));
+
+          // Tire-point dot
+          ctx.beginPath();
+          ctx.arc(bx + bw / 2, by + bh, 5, 0, Math.PI * 2);
+          ctx.fillStyle = col;
+          ctx.fill();
+        });
+      }
 
       function stopPhoneCam() {
         if (timer) { clearInterval(timer); timer = null; }
-        if (camWs) { camWs.close(); camWs = null; }
+        if (statsTimer) { clearInterval(statsTimer); statsTimer = null; }
         if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+        video.style.display = 'none';
+        overlay.style.display = 'none';
+        streamImg.style.display = 'block';
         btn.textContent = 'Use Phone Camera';
       }
 
@@ -306,12 +351,16 @@
         }
         try {
           camStream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } },
             audio: false
           });
           video.srcObject = camStream;
           await video.play();
+          streamImg.style.display = 'none';
+          video.style.display = 'block';
+          overlay.style.display = 'block';
           btn.textContent = 'Stop Phone Camera';
+
           canvas.width = 480;
           canvas.height = 270;
           const ctx = canvas.getContext('2d');
@@ -332,7 +381,17 @@
             } finally {
               sending = false;
             }
-          }, 50);
+          }, 100);
+
+          statsTimer = setInterval(async () => {
+            try {
+              const res = await fetch('/api/stats');
+              if (res.ok) {
+                const t = await res.json();
+                drawOverlay(t.active_vehicles);
+              }
+            } catch (e) {}
+          }, 250);
         } catch (err) {
           alert('Could not access camera: ' + err.message);
           stopPhoneCam();
