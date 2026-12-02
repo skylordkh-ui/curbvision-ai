@@ -388,6 +388,15 @@
               const res = await fetch('/api/stats');
               if (res.ok) {
                 const t = await res.json();
+                const badge = document.getElementById('conn-badge');
+                if (badge) { badge.textContent = 'Phone Cam Live'; badge.className = 'status-pill online'; }
+                const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+                setTxt('m-legal', t.legal_count || 0);
+                setTxt('m-grace', t.grace_count || 0);
+                setTxt('m-viol', t.violation_count || 0);
+                setTxt('m-moving', t.moving_count || 0);
+                setTxt('m-cars', t.car_count || 0);
+                setTxt('m-motos', t.moto_count || 0);
                 drawOverlay(t.active_vehicles);
               }
             } catch (e) {}
