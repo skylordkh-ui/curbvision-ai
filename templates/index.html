@@ -7,20 +7,25 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: #f8fafc;
-      color: #0f172a;
-      font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: #f5f5f7;
+      color: #1d1d1f;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
       -webkit-font-smoothing: antialiased;
     }
     .topbar {
-      background: #ffffff;
-      border-bottom: 1px solid #e2e8f0;
-      padding: 12px 24px;
+      background: rgba(255, 255, 255, 0.82);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+      padding: 12px 20px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
     }
     .brand { display: flex; align-items: center; gap: 10px; }
     .brand h1 { font-size: 15px; font-weight: 600; }
@@ -303,6 +308,23 @@
         ctx.clearRect(0, 0, w, h);
         const sx = w / 1280;
         const sy = h / 720;
+
+        // Draw Green (Legal) & Red (No-Parking) zones like CurbVision AI demo
+        const drawZone = (pts, fill, stroke, label) => {
+          ctx.beginPath();
+          pts.forEach((p, i) => i === 0 ? ctx.moveTo(p[0] * w, p[1] * h) : ctx.lineTo(p[0] * w, p[1] * h));
+          ctx.closePath();
+          ctx.fillStyle = fill;
+          ctx.fill();
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.font = '600 11px -apple-system, sans-serif';
+          ctx.fillStyle = stroke;
+          ctx.fillText(label, pts[0][0] * w, Math.max(14, pts[0][1] * h - 6));
+        };
+        drawZone([[0.06, 0.42], [0.36, 0.42], [0.33, 0.90], [0.04, 0.90]], 'rgba(52, 199, 89, 0.16)', '#34c759', 'LEGAL PARKING ZONE');
+        drawZone([[0.64, 0.42], [0.94, 0.42], [0.96, 0.90], [0.67, 0.90]], 'rgba(255, 59, 48, 0.16)', '#ff3b30', 'RESTRICTED NO-PARKING');
 
         (vehicles || []).forEach(v => {
           if (!v.bbox) return;
