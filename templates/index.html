@@ -419,6 +419,19 @@
                 setTxt('m-moving', t.moving_count || 0);
                 setTxt('m-cars', t.car_count || 0);
                 setTxt('m-motos', t.moto_count || 0);
+                const totalSlots = 4;
+                const occ = Math.min(totalSlots, (t.legal_count || 0) + (t.grace_count || 0) + (t.violation_count || 0));
+                setTxt('slot-avail', totalSlots - occ);
+                setTxt('slot-occ', occ);
+                for (let s = 1; s <= totalSlots; s++) {
+                  const el = document.getElementById(`slot-led-${s}`);
+                  if (el) {
+                    const isOcc = s <= occ;
+                    el.textContent = isOcc ? `S${s}: OCCUPIED` : `S${s}: FREE`;
+                    el.style.background = isOcc ? '#fee2e2' : '#dcfce7';
+                    el.style.color = isOcc ? '#b91c1c' : '#15803d';
+                  }
+                }
                 drawOverlay(t.active_vehicles);
               }
             } catch (e) {}
