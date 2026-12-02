@@ -173,6 +173,15 @@
         <img id="video-stream" src="/video_feed" alt="Live Street Feed" />
         <video id="phone-video" playsinline autoplay muted style="display:none; width:100%; height:100%; object-fit:cover;"></video>
         <canvas id="ai-overlay" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none;"></canvas>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:10px 14px; background:#fff; border-top:1px solid #e2e8f0; font-size:12px;">
+          <strong style="color:#1d1d1f;">Smart Parking LCD:</strong>
+          <span>Free: <strong id="slot-avail" style="color:#15803d;">4</strong></span>
+          <span>Occupied: <strong id="slot-occ" style="color:#b91c1c;">0</strong></span>
+          <span id="slot-led-1" class="status-pill" style="background:#dcfce7;color:#15803d;">S1: FREE</span>
+          <span id="slot-led-2" class="status-pill" style="background:#dcfce7;color:#15803d;">S2: FREE</span>
+          <span id="slot-led-3" class="status-pill" style="background:#dcfce7;color:#15803d;">S3: FREE</span>
+          <span id="slot-led-4" class="status-pill" style="background:#dcfce7;color:#15803d;">S4: FREE</span>
+        </div>
         <canvas id="zone-canvas" width="1280" height="720"></canvas>
       </div>
     </section>
