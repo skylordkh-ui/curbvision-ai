@@ -13,7 +13,7 @@ FRAME_HEIGHT = int(os.getenv("FRAME_HEIGHT", 720))
 FPS = int(os.getenv("FPS", 30))
 
 # Model & Tracking
-MODEL_WEIGHTS = os.getenv("MODEL_WEIGHTS", "yolov8n.pt")
+MODEL_WEIGHTS = os.getenv("MODEL_WEIGHTS", "yolo11n.pt")
 CONFIDENCE_THRESHOLD = float(os.getenv("CONFIDENCE_THRESHOLD", 0.40))
 # Target vehicle classes in COCO: 2: car, 3: motorcycle, 5: bus, 7: truck
 TARGET_CLASSES = [2, 3, 5, 7]
