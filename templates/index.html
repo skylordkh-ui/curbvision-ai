@@ -157,6 +157,9 @@
     <section class="video-pane">
       <div class="pane-head">
         <span>Live Feed</span>
+        <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:#64748b;">
+          Size <input type="range" id="feed-size-slider" min="200" max="680" value="360" style="width:90px;accent-color:#007aff;" />
+        </label>
         <span id="zone-toolbar" style="display:none; gap:6px; align-items:center;">
           <button type="button" class="btn" id="mode-green">Draw Green</button>
           <button type="button" class="btn" id="mode-red">Draw Red</button>
@@ -305,6 +308,14 @@
       const canvas = document.getElementById('phone-canvas');
       if (!btn || !video || !canvas || !overlay || !streamImg) return;
       if (streamImg.parentElement) streamImg.parentElement.style.position = 'relative';
+      const sizeSlider = document.getElementById('feed-size-slider');
+      if (sizeSlider && streamImg.parentElement) {
+        sizeSlider.addEventListener('input', () => {
+          streamImg.parentElement.style.height = sizeSlider.value + 'px';
+          streamImg.style.height = '100%';
+          streamImg.style.objectFit = 'contain';
+        });
+      }
 
       let camStream = null;
       let timer = null;
