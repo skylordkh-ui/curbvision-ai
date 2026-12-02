@@ -7,6 +7,8 @@ import asyncio
 import cv2
 import json
 import base64
+import time
+import numpy as np
 from pathlib import Path
 from fastapi import FastAPI, File, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, StreamingResponse
@@ -44,6 +46,8 @@ class GlobalState:
         self.active_websockets = []
         self.pending_source = None
         self.reload_zones = False
+        self.browser_frame = None
+        self.browser_frame_time = 0.0
 
 state = GlobalState()
 
@@ -89,6 +93,26 @@ def generate_mjpeg():
                 yield (b'--frame\r\n'
                        b'Content-Type: image/jpeg\r\n\r\n' + frame_bytes + b'\r\n')
         asyncio.run(asyncio.sleep(0.04))
+
+@app.websocket("/ws/camera")
+async def camera_ingest_websocket(websocket: WebSocket):
+    """Receives live JPEG frames from a mobile browser (e.g., iPhone Safari getUserMedia)."""
+    await websocket.accept()
+    try:
+        while True:
+            data = await websocket.receive_text()
+            if "," in data:
+                data = data.split(",", 1)[1]
+            img_bytes = base64.b64decode(data)
+            np_arr = np.frombuffer(img_bytes, np.uint8)
+            frame = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
+            if frame is not None:
+                state.browser_frame = cv2.resize(frame, (settings.FRAME_WIDTH, settings.FRAME_HEIGHT))
+                state.browser_frame_time = time.time()
+    except WebSocketDisconnect:
+        pass
+    except Exception:
+        pass
 
 @app.get("/video_feed")
 async def video_feed():

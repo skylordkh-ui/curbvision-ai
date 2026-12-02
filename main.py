@@ -51,11 +51,14 @@ def run_vision_pipeline():
             cap.release()
             cap = cv2.VideoCapture(new_src)
 
-        ret, frame = cap.read() if cap.isOpened() else (False, None)
-        if not ret and cap.isOpened():
-            cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-            ret, frame = cap.read()
         now = time.time()
+        if state.browser_frame is not None and (now - state.browser_frame_time) < 3.0:
+            ret, frame = True, state.browser_frame.copy()
+        else:
+            ret, frame = cap.read() if cap.isOpened() else (False, None)
+            if not ret and cap.isOpened():
+                cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                ret, frame = cap.read()
 
         if not ret or frame is None:
             # Generate test street background if no camera stream

@@ -136,6 +136,7 @@
         Upload MP4
         <input type="file" id="video-upload" accept="video/mp4" hidden />
       </label>
+      <button type="button" id="phone-cam-btn" class="btn">Use Phone Camera</button>
       <button type="button" id="edit-zones-btn" class="btn">Edit Zones</button>
       <div class="view-toggle" role="group" aria-label="Layout view">
         <button type="button" class="vbtn active" data-view="split">Split</button>
@@ -277,6 +278,60 @@
     }
     setInterval(refreshGallery, 5000);
     refreshGallery();
+  </script>
+  <video id="phone-video" playsinline autoplay muted style="display:none;"></video>
+  <canvas id="phone-canvas" style="display:none;"></canvas>
+  <script>
+    (function () {
+      const btn = document.getElementById('phone-cam-btn');
+      const video = document.getElementById('phone-video');
+      const canvas = document.getElementById('phone-canvas');
+      if (!btn || !video || !canvas) return;
+      let camStream = null;
+      let camWs = null;
+      let timer = null;
+
+      function stopPhoneCam() {
+        if (timer) { clearInterval(timer); timer = null; }
+        if (camWs) { camWs.close(); camWs = null; }
+        if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+        btn.textContent = 'Use Phone Camera';
+      }
+
+      btn.addEventListener('click', async () => {
+        if (camStream) { stopPhoneCam(); return; }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          alert('Camera access requires HTTPS (or localhost) in Safari.');
+          return;
+        }
+        try {
+          camStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+          video.srcObject = camStream;
+          await video.play();
+          const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+          camWs = new WebSocket(`${proto}//${window.location.host}/ws/camera`);
+          camWs.onopen = () => {
+            btn.textContent = 'Stop Phone Camera';
+            canvas.width = 640;
+            canvas.height = 360;
+            const ctx = canvas.getContext('2d');
+            timer = setInterval(() => {
+              if (camWs && camWs.readyState === WebSocket.OPEN && video.readyState >= 2) {
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                camWs.send(canvas.toDataURL('image/jpeg', 0.7));
+              }
+            }, 100);
+          };
+          camWs.onclose = stopPhoneCam;
+        } catch (err) {
+          alert('Could not access camera: ' + err.message);
+          stopPhoneCam();
+        }
+      });
+    })();
   </script>
 </body>
 </html>
