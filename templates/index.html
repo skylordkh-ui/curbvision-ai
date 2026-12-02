@@ -279,7 +279,7 @@
     setInterval(refreshGallery, 5000);
     refreshGallery();
   </script>
-  <video id="phone-video" playsinline autoplay muted style="display:none;"></video>
+  <video id="phone-video" playsinline autoplay muted style="position:fixed; left:-9999px; width:1px; height:1px; opacity:0; pointer-events:none;"></video>
   <canvas id="phone-canvas" style="display:none;"></canvas>
   <script>
     (function () {
@@ -311,21 +311,28 @@
           });
           video.srcObject = camStream;
           await video.play();
-          const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-          camWs = new WebSocket(`${proto}//${window.location.host}/ws/camera`);
-          camWs.onopen = () => {
-            btn.textContent = 'Stop Phone Camera';
-            canvas.width = 640;
-            canvas.height = 360;
-            const ctx = canvas.getContext('2d');
-            timer = setInterval(() => {
-              if (camWs && camWs.readyState === WebSocket.OPEN && video.readyState >= 2) {
-                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-                camWs.send(canvas.toDataURL('image/jpeg', 0.7));
-              }
-            }, 100);
-          };
-          camWs.onclose = stopPhoneCam;
+          btn.textContent = 'Stop Phone Camera';
+          canvas.width = 480;
+          canvas.height = 270;
+          const ctx = canvas.getContext('2d');
+          let sending = false;
+          timer = setInterval(async () => {
+            if (sending || video.readyState < 2) return;
+            sending = true;
+            try {
+              ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+              const dataUrl = canvas.toDataURL('image/jpeg', 0.45);
+              await fetch('/api/camera_frame', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ image: dataUrl })
+              });
+            } catch (e) {
+              console.error('Camera frame upload error:', e);
+            } finally {
+              sending = false;
+            }
+          }, 50);
         } catch (err) {
           alert('Could not access camera: ' + err.message);
           stopPhoneCam();

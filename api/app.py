@@ -94,6 +94,22 @@ def generate_mjpeg():
                        b'Content-Type: image/jpeg\r\n\r\n' + frame_bytes + b'\r\n')
         asyncio.run(asyncio.sleep(0.04))
 
+@app.post("/api/camera_frame")
+async def post_camera_frame(request: Request):
+    """HTTP fallback for mobile browsers (e.g., iPhone Safari over tunnels that block WebSockets)."""
+    body = await request.json()
+    data = body.get("image", "")
+    if "," in data:
+        data = data.split(",", 1)[1]
+    if data:
+        img_bytes = base64.b64decode(data)
+        np_arr = np.frombuffer(img_bytes, np.uint8)
+        frame = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
+        if frame is not None:
+            state.browser_frame = cv2.resize(frame, (settings.FRAME_WIDTH, settings.FRAME_HEIGHT))
+            state.browser_frame_time = time.time()
+    return {"ok": True}
+
 @app.websocket("/ws/camera")
 async def camera_ingest_websocket(websocket: WebSocket):
     """Receives live JPEG frames from a mobile browser (e.g., iPhone Safari getUserMedia)."""
