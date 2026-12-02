@@ -142,7 +142,7 @@
         <input type="file" id="video-upload" accept="video/mp4" hidden />
       </label>
       <button type="button" id="phone-cam-btn" class="btn">Use Phone Camera</button>
-      <button type="button" id="edit-zones-btn" class="btn">Edit Zones</button>
+      <button type="button" id="remove-video-btn" class="btn" style="display:none;">Remove Video</button>
       <div class="view-toggle" role="group" aria-label="Layout view">
         <button type="button" class="vbtn active" data-view="split">Split</button>
         <button type="button" class="vbtn" data-view="focus">Full Video</button>
@@ -154,7 +154,7 @@
   </header>
 
   <main class="workspace">
-    <section class="video-pane">
+    <section class="video-pane" id="video-pane" style="display:none;">
       <div class="pane-head">
         <span>Live Feed</span>
         <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:#64748b;">
@@ -329,23 +329,6 @@
         const sx = w / 1280;
         const sy = h / 720;
 
-        // Draw Green (Legal) & Red (No-Parking) zones like CurbVision AI demo
-        const drawZone = (pts, fill, stroke, label) => {
-          ctx.beginPath();
-          pts.forEach((p, i) => i === 0 ? ctx.moveTo(p[0] * w, p[1] * h) : ctx.lineTo(p[0] * w, p[1] * h));
-          ctx.closePath();
-          ctx.fillStyle = fill;
-          ctx.fill();
-          ctx.strokeStyle = stroke;
-          ctx.lineWidth = 2;
-          ctx.stroke();
-          ctx.font = '600 11px -apple-system, sans-serif';
-          ctx.fillStyle = stroke;
-          ctx.fillText(label, pts[0][0] * w, Math.max(14, pts[0][1] * h - 6));
-        };
-        drawZone([[0.06, 0.42], [0.36, 0.42], [0.33, 0.90], [0.04, 0.90]], 'rgba(52, 199, 89, 0.16)', '#34c759', 'LEGAL PARKING ZONE');
-        drawZone([[0.64, 0.42], [0.94, 0.42], [0.96, 0.90], [0.67, 0.90]], 'rgba(255, 59, 48, 0.16)', '#ff3b30', 'RESTRICTED NO-PARKING');
-
         (vehicles || []).forEach(v => {
           if (!v.bbox) return;
           const [x1, y1, x2, y2] = v.bbox;
@@ -382,7 +365,29 @@
         video.style.display = 'none';
         overlay.style.display = 'none';
         streamImg.style.display = 'block';
+        const vp = document.getElementById('video-pane');
+        const rmBtn = document.getElementById('remove-video-btn');
+        if (vp) vp.style.display = 'none';
+        if (rmBtn) rmBtn.style.display = 'none';
         btn.textContent = 'Use Phone Camera';
+      }
+
+      const rmBtn = document.getElementById('remove-video-btn');
+      const vp = document.getElementById('video-pane');
+      const upInput = document.getElementById('video-upload');
+      if (upInput && vp && rmBtn) {
+        upInput.addEventListener('change', () => {
+          if (upInput.files && upInput.files.length > 0) {
+            vp.style.display = 'block';
+            rmBtn.style.display = 'inline-block';
+          }
+        });
+      }
+      if (rmBtn) {
+        rmBtn.addEventListener('click', () => {
+          stopPhoneCam();
+          if (upInput) upInput.value = '';
+        });
       }
 
       btn.addEventListener('click', async () => {
@@ -401,6 +406,8 @@
           streamImg.style.display = 'none';
           video.style.display = 'block';
           overlay.style.display = 'block';
+          if (vp) vp.style.display = 'block';
+          if (rmBtn) rmBtn.style.display = 'inline-block';
           btn.textContent = 'Stop Phone Camera';
 
           canvas.width = 480;
